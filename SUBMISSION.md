@@ -3,7 +3,7 @@
 - **Candidate Name:** Raj Verma
 - **Institution & Roll Identifier:** VIT Bhopal | 23BAI10806
 - **GitHub Repository Link:** https://github.com/irajverma/Yubi
-- **Target Commit Hash:** `[filled at freeze]`
+- **Target Commit Hash:** `4db3c242d677113681a969aa97216bd2e80de266`
 
 ## 1. Problem Definition
 Construct a deterministic, high-throughput bond pricing engine supporting real term-sheet conventions (coupon frequencies, stubs, EOM rules, day counts, business-day adjustments), clean/dirty/accrued pricing, yield-to-maturity solving (including zero/negative yields), risk metrics with yield elasticity of price, curve valuation, and Z-spread computation—with invariants proven via automated tests.
