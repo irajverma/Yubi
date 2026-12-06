@@ -445,6 +445,23 @@ def _dirty_and_deriv_arrays(inputs: BatchInputs, y: FloatArray) -> tuple[FloatAr
     return dirty, dpv_dy
 
 
+def _slice_inputs(inputs: BatchInputs, mask: NDArray[np.bool_]) -> BatchInputs:
+    """Slice `BatchInputs` to the subset of active indices."""
+    return BatchInputs(
+        face=inputs.face[mask],
+        coupon_rate=inputs.coupon_rate[mask],
+        frequency=inputs.frequency[mask],
+        n_periods=inputs.n_periods[mask],
+        w_first=inputs.w_first[mask],
+        first_coupon=inputs.first_coupon[mask],
+        reg_coupon=inputs.reg_coupon[mask],
+        last_coupon=inputs.last_coupon[mask],
+        last_period_len=inputs.last_period_len[mask],
+        redemption_amount=inputs.redemption_amount[mask],
+        accrued=inputs.accrued[mask],
+    )
+
+
 def solve_yield_batch_arrays(
     inputs: BatchInputs,
     prices: FloatArray,
@@ -476,24 +493,60 @@ def solve_yield_batch_arrays(
 
     y = np.where((inputs.coupon_rate > lo) & (inputs.coupon_rate < hi), inputs.coupon_rate, 0.5 * (lo + hi))
     price_tol = 1e-13 * np.maximum(1.0, target_dirty)
+    active_idx = np.arange(len(y))
+    act_inputs = inputs
+    act_target = target_dirty
+    act_ptol = price_tol
+    act_lo = lo
+    act_hi = hi
+    act_y = y.copy()
 
     for _ in range(max_iter):
-        pv, dpv = _dirty_and_deriv_arrays(inputs, y)
-        diff = pv - target_dirty
-        done = (diff == 0.0) | ((np.abs(diff) <= price_tol) & ((hi - lo) <= tol * 100.0)) | ((hi - lo) <= tol)
-        if np.all(done):
+        if len(active_idx) == 0:
             break
 
-        active = ~done
-        hi = np.where(active & (diff < 0.0), y, hi)
-        lo = np.where(active & (diff > 0.0), y, lo)
+        pv, dpv = _dirty_and_deriv_arrays(act_inputs, act_y)
+        diff = pv - act_target
+
+        bracket_done = (diff == 0.0) | ((act_hi - act_lo) <= tol)
+        act_hi = np.where(diff < 0.0, act_y, act_hi)
+        act_lo = np.where(diff > 0.0, act_y, act_lo)
 
         with np.errstate(divide="ignore", invalid="ignore"):
-            y_new = np.where(dpv != 0.0, y - diff / dpv, 0.5 * (lo + hi))
+            step = np.where(dpv != 0.0, diff / dpv, np.inf)
+            y_new = act_y - step
 
-        valid_newton = active & (y_new > lo) & (y_new < hi)
-        y_next = np.where(valid_newton, y_new, 0.5 * (lo + hi))
-        y = np.where(active, y_next, y)
+        valid_newton = (y_new > act_lo) & (y_new < act_hi)
+        newton_done = valid_newton & (np.abs(step) <= tol) & (np.abs(diff) <= act_ptol * 100.0)
+
+        done_now = bracket_done | newton_done
+        y_next = np.where(
+            bracket_done,
+            np.where(diff == 0.0, act_y, 0.5 * (act_lo + act_hi)),
+            np.where(valid_newton, y_new, 0.5 * (act_lo + act_hi)),
+        )
+
+        # Write converged values back into output array
+        if np.any(done_now):
+            y[active_idx[done_now]] = y_next[done_now]
+
+        keep = ~done_now
+        if not np.any(keep):
+            break
+
+        # Compact active working set once fewer than 60% remain active
+        if int(np.count_nonzero(keep)) < int(0.6 * len(keep)):
+            active_idx = active_idx[keep]
+            act_inputs = _slice_inputs(act_inputs, keep)
+            act_target = act_target[keep]
+            act_ptol = act_ptol[keep]
+            act_lo = act_lo[keep]
+            act_hi = act_hi[keep]
+            act_y = y_next[keep]
+        else:
+            act_y = y_next
+    else:
+        y[active_idx] = act_y
 
     return y
 
