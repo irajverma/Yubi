@@ -2,7 +2,7 @@
 
 - **Candidate Name:** Raj Verma
 - **Institution & Roll Identifier:** VIT Bhopal | 23BAI10806
-- **GitHub Repository Link:** `[URL]`
+- **GitHub Repository Link:** https://github.com/irajverma/Yubi
 - **Target Commit Hash:** `[filled at freeze]`
 
 ## 1. Problem Definition
