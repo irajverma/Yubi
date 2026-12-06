@@ -98,7 +98,7 @@ def compute_risk(
     modified = macaulay * inv_base
     convexity = math.fsum(conv_terms) / (dirty * f * f * base * base)
     dv01 = modified * dirty * 1e-4
-    yield_elasticity = -ytm * modified
+    yield_elasticity = 0.0 if ytm == 0.0 else -ytm * modified
 
     return RiskMetrics(
         clean_price=clean,

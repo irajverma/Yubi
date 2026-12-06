@@ -311,7 +311,7 @@ def risk_batch_arrays(inputs: BatchInputs, ytm: FloatArray | float) -> BatchPric
     modified = macaulay * u
     convexity = conv_num / (dirty * f * f * base * base)
     dv01 = modified * dirty * 1e-4
-    yield_elasticity = -y * modified
+    yield_elasticity = np.where(y == 0.0, 0.0, -y * modified)
 
     return BatchPriceRiskResult(
         clean_price=clean,
